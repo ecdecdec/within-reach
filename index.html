@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Within Reach</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#E9E2D2;color:#1F2A37;font:500 16px/1.35 "Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding:12px 14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:20px;margin:0;letter-spacing:.2px}
+#lv{font-size:14px;color:#5B6472}
+button{font:inherit;color:inherit;background:#FBF7EC;border:2px solid #1F2A37;border-radius:9px;min-height:44px;padding:6px 14px;cursor:pointer}
+button:hover{background:#fff}button:active{transform:translateY(1px)}
+button:focus-visible,canvas:focus-visible{outline:3px solid #2C7BE5;outline-offset:2px}
+button[disabled]{opacity:.38;cursor:default}
+.go{background:#D8352A;color:#fff;border-color:#8E1D15}.go:hover{background:#E5493E}
+#bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;min-height:34px}
+#tray{display:flex;gap:4px;align-items:center}#tray i{width:16px;height:28px;border-radius:5px 5px 4px 4px;border:2px solid #A79C86;display:block}
+#tray i.on{background:#D8352A;border-color:#8E1D15}#tray i.over{background:#E8A33A;border-color:#9A6414}
+#steps{font-weight:700}
+#msg{min-height:44px;margin:2px 0 6px;font-size:16px}
+#wrap{flex:1;min-height:0;position:relative}canvas{position:absolute;inset:0;margin:auto;touch-action:manipulation;cursor:pointer;border-radius:6px}
+footer{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding-top:10px}
+#ov{position:fixed;inset:0;background:rgba(31,42,55,.55);display:none;align-items:center;justify-content:center;padding:16px}
+#ov.show{display:flex}.card{background:#FBF7EC;border:2px solid #1F2A37;border-radius:14px;padding:20px;max-width:460px;width:100%;max-height:100%;overflow:auto}
+.card h2{margin:0 0 6px;font-size:22px}.card p{margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-bottom:14px}.grid button{padding:4px 0;min-height:48px;line-height:1.1}.grid small{display:block;font-size:11px;color:#B8241A;height:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.stars{font-size:34px;letter-spacing:5px;color:#D8352A;line-height:1.1;margin-bottom:6px}.stars b{color:#D3C9B4;font-weight:400}
+@media(max-width:420px){button{padding:6px 11px}.grid{grid-template-columns:repeat(4,1fr)}}
+</style></head><body>
+<div id="app"><header><div><h1>Within Reach</h1><div id="lv"></div></div><div class="row"><button id="bL">Levels</button><button id="bS" aria-label="Sound on or off">Sound: on</button></div></header>
+<div id="bar"><div id="tray" role="img"></div><div id="steps"></div></div><div id="msg" role="status" aria-live="polite"></div>
+<div id="wrap"><canvas id="cv" tabindex="0" aria-label="Floor plan. Arrow keys move, space hangs or removes an extinguisher."></canvas></div>
+<footer><button id="bU">Undo</button><button id="bR">Clear</button><button id="bT" class="go">Fire drill</button></footer></div>
+<div id="ov"><div class="card" id="card" role="dialog" aria-modal="true"></div></div>
+<script>
+const LEVELS=[{"m":["#####","#...#","#...#","#...#","#####"],"s":4,"p":1},{"m":["#######","#.....#","#.....#","#.....#","#######"],"s":3,"p":2},{"m":["#######","#.....#","#.....#","#.....#","#.#####","#.....#","#######"],"s":4,"p":2},{"m":["#######","#.....#","####.##","#.....#","#.....#","#.....#","#######"],"s":3,"p":3},{"m":["########","#....#.#","#....#.#","#....#.#","#....#.#","#......#","########"],"s":4,"p":2},{"m":["########","#..#...#","#..#...#","#......#","#..#...#","#..#.###","#..#...#","########"],"s":4,"p":3},{"m":["########","#...#..#","#...#..#","###....#","#...#..#","#...#..#","#...#..#","########"],"s":3,"p":4},{"m":["#########","#...#...#","#...#...#","#.......#","#...#...#","##.##...#","#...#...#","#########"],"s":4,"p":3},{"m":["#########","#.....#.#","####.##.#","#.......#","#.....#.#","#.....#.#","#####.#.#","#.....#.#","#########"],"s":5,"p":3},{"m":["#########","#.......#","#.....#.#","#.....#.#","#.....#.#","#.....#.#","#.#######","#.......#","#########"],"s":4,"p":4},{"m":["#########","#x#.....#","#.#.#####","#.#..x..#","#.......#","#.#.xx..#","###.#####","#.....x.#","#########"],"s":5,"p":3},{"m":["#########","#....xx.#","#.......#","#....x.x#","#.#######","#.......#","#.x#..#.#","#..#..#.#","#.x#..#.#","#########"],"s":4,"p":4},{"m":["#########","#.x.....#","#....#..#","#....##.#","#.x..#..#","####.####","#.......#","#..x.x.x#","#...x...#","#########"],"s":5,"p":3},{"m":["##########","#........#","#..#x....#","#..#x....#","#..#....x#","#..#...x.#","####.#####","#..xxx...#","#...#x...#","##########"],"s":5,"p":4},{"m":["##########","#.#x.....#","#.#.x...x#","#.#.######","#x#...#..#","#x#......#","#.....#.##","#.#..x#.x#","#.#...#x.#","##########"],"s":4,"p":5},{"m":["##########","#x.....#.#","#x######.#","#.#....#.#","#.#.xx.#.#","#.#....#.#","#.#xx..#.#","#.#x..x#.#","#........#","##########"],"s":6,"p":3},{"m":["#########","#....~..#","#.......#","#.......#","#~....~.#","#####.###","#....~..#","#....#..#","#~.~.#..#","#########"],"s":5,"p":4},{"m":["##########","#.~#..x~.#","#.##x.~..#","#..#...x.#","#x.~.....#","#~x#.....#","#..#..~..#","#..##.####","#..#.....#","##########"],"s":5,"p":4},{"m":["##########","#~...#...#","#.~..#...#","#....#x###","#......x.#","##.###x.~#","#...~#...#","#.x~.#...#","#######~##","#.x~x....#","##########"],"s":5,"p":5},{"m":["##########","#x.~#....#","#...##x###","#..x#....#","#.x~.....#","########.#","#.~.#x.~.#","#...x.~.~#","#...#..x~#","#x..#....#","##########"],"s":6,"p":4},{"m":["###########","#.#x......#","#.#......~#","#..~~.....#","#.#..~.x..#","#.#~x~~...#","#.#..x..x.#","#.#x......#","#.#......x#","#~#.....x.#","###########"],"s":6,"p":4},{"m":["###########","#.~.~..#x.#","#####x##..#","#....x~#..#","#.xx~.~#x.#","#x...~.#..#","#..x.~.#..#","#..x.~.##.#","###.####..#","#.x.......#","###########"],"s":5,"p":5},{"m":["###########","#...#~#.x~#","#...#.#xx.#","#~###.#...#","#....~....#","######.####","#x#.x....x#","#.x....~..#","#~#.~x~...#","#.#...x...#","#.#.x~....#","###########"],"s":6,"p":5},{"m":["###########","#.#.#~#.x.#","#~#.#.#~~.#","#.#~#~#x..#","#..~...~..#","#########.#","#...x.x#..#","#x.....#x.#","#....x..x.#","#...x.x#x.#","#.....x#~.#","###########"],"s":5,"p":6}];
+const TIPS={0:"Tap a dotted tile to hang the extinguisher. Every tile must be within 4 steps of it.",1:"You have two now. Steps go around walls, never through them.",2:"Watch the doorways. One extinguisher can guard two rooms.",4:"Tap an extinguisher again to take it down.",10:"No dot means no hook. You can't hang one there.",16:"Boxes are slow. Climbing over one takes 2 steps."};
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d'),slowMo=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const M=.7;let vw=1,vh=1,L=0,g,W,H,R,par,put=[],hist=[],hover=null,cur=null,anim=null,cell=40,cover=new Map(),done={},snd=true,ac=null;
+try{done=JSON.parse(localStorage.getItem('within-reach')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('within-reach',JSON.stringify(done))}catch(e){}};
+const K=(r,c)=>r*100+c,at=(r,c)=>r<0||c<0||r>=H||c>=W?'#':g[r][c],N4=[[1,0],[-1,0],[0,1],[0,-1]];
+const canHang=(r,c)=>{const t=at(r,c);return t!=='#'&&t!=='x'&&N4.some(d=>at(r+d[0],c+d[1])==='#')};
+function reach(r0,c0){const D=new Map([[K(r0,c0),0]]),P=new Map(),q=[[0,r0,c0]];
+  while(q.length){let b=0;for(let i=1;i<q.length;i++)if(q[i][0]<q[b][0])b=i;const[d,r,c]=q.splice(b,1)[0];if(d>D.get(K(r,c)))continue;
+    for(const[a,e]of N4){const t=at(r+a,c+e);if(t==='#')continue;const n=d+(t==='~'?2:1),k=K(r+a,c+e);if(!D.has(k)||n<D.get(k)){D.set(k,n);P.set(k,K(r,c));q.push([n,r+a,c+e])}}}
+  return{D,P}}
+function floor(){const f=[];for(let r=0;r<H;r++)for(let c=0;c<W;c++)if(at(r,c)!=='#')f.push([r,c]);return f}
+function calc(){cover=new Map();for(const p of put){const{D}=reach(p[0],p[1]);for(const[k,d]of D){const o=cover.get(k);if(!o||d<o.d)cover.set(k,{d,p})}}}
+const safe=()=>put.length>0&&floor().every(([r,c])=>cover.get(K(r,c)).d<=R);
+function beep(f,t=.09,type='triangle',v=.12){if(!snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.value=f;a.gain.setValueAtTime(v,ac.currentTime);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t);o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+t)}catch(e){}}
+const say=t=>$('msg').textContent=t;
+function load(i){L=i;const l=LEVELS[i];g=l.m;H=g.length;W=g[0].length;R=l.s;par=l.p;put=[];hist=[];anim=null;cur=null;hover=null;calc();ui();
+  say(TIPS[i]||'Cover the whole floor with '+par+' extinguishers.');size();$('ov').classList.remove('show')}
+function ui(){$('lv').textContent='Level '+(L+1)+' of '+LEVELS.length;$('steps').textContent='Reach: '+R+' steps';let h='';for(let i=0;i<Math.max(par,put.length);i++)h+='<i class="'+(i<put.length?(i<par?'on':'over'):'')+'"></i>';
+  $('tray').innerHTML=h;$('tray').setAttribute('aria-label',put.length+' of '+par+' extinguishers used');$('bU').disabled=!hist.length;$('bR').disabled=!put.length}
+function toggle(r,c){if(anim)return;const i=put.findIndex(p=>p[0]===r&&p[1]===c);
+  if(i>=0){hist.push(put.slice());put.splice(i,1);beep(240)}
+  else{if(at(r,c)==='#')return;if(!canHang(r,c)){say(at(r,c)==='x'?'There is no hook on this tile.':'It has to hang on a wall. Pick a dotted tile.');beep(150,.12,'square',.05);return}
+    if(put.length>=par+2){say('That is two extra already. Take one down first.');beep(150,.12,'square',.05);return}
+    hist.push(put.slice());put.push([r,c]);beep(430+put.length*60)}
+  calc();ui();const left=floor().filter(([a,b])=>{const o=cover.get(K(a,b));return!o||o.d>R}).length;
+  if(!put.length)say('Dark tiles are too far from help.');else if(left)say(left===1?'One tile is still too far.':left+' tiles are still too far.');draw();if(safe())setTimeout(()=>drill(true),slowMo?0:260)}
+function drill(win){if(anim)return;if(!put.length){say('Hang at least one extinguisher first.');return}
+  let w=null;for(const[r,c]of floor()){const o=cover.get(K(r,c));if(!w||o.d>w.d)w={r,c,d:o.d,p:o.p}}
+  const{D,P}=reach(w.p[0],w.p[1]);let k=K(w.r,w.c);const path=[k];while(P.has(k)){k=P.get(k);path.unshift(k)}
+  const stop=[];for(const q of path)if(D.get(q)<=R)stop.push(q);anim={w,path:stop,D,t0:performance.now(),step:slowMo?1:190,ok:w.d<=R,win,last:-1};say('Fire! The nearest extinguisher is on its way.');beep(620,.25,'sawtooth',.05);requestAnimationFrame(tick)}
+function tick(t){if(!anim)return;const n=Math.floor((t-anim.t0)/anim.step);if(n!==anim.last){anim.last=n;if(n<anim.path.length)beep(300+n*22,.05,'sine',.07)}draw(t);
+  if(n<anim.path.length+2)return requestAnimationFrame(tick);const a=anim;anim=null;draw();
+  if(a.ok&&(a.win||safe()))finish(a.w.d);else{say('Too far: the fire is '+a.w.d+' steps away, and you only reach '+R+'.');beep(130,.3,'sawtooth',.06)}}
+function finish(d){const s=put.length<=par?3:put.length===par+1?2:1;done[L]=Math.max(done[L]||0,s);save();[523,659,784].slice(0,s).forEach((f,i)=>setTimeout(()=>beep(f,.22),i*120));say('Every tile is safe.');
+  const last=L===LEVELS.length-1;$('card').innerHTML='<div class="stars" role="img" aria-label="'+s+' of 3 stars">'+'★'.repeat(s)+'<b>'+'★'.repeat(3-s)+'</b></div><h2>'+(s===3?'Nobody could do it with fewer':'Everyone is safe')+'</h2><p>The worst fire is '+d+' steps away. You used '+put.length+(s<3?', and it can be done with '+par:'')+'.</p><div class="row">'+(last?'':'<button class="go" id="nx">Next level</button>')+'<button id="ag">'+(s<3?'Try with '+par:'Stay here')+'</button></div>';
+  $('ov').classList.add('show');if(!last){$('nx').onclick=()=>load(L+1);$('nx').focus()}else $('ag').focus();$('ag').onclick=()=>{$('ov').classList.remove('show');if(s<3){hist.push(put.slice());put=[];calc();ui();draw()}cv.focus()}}
+function levels(){const open=Object.keys(done).length+2;let h='<h2>Levels</h2><p>Three stars means the fewest possible.</p><div class="grid">';LEVELS.forEach((l,i)=>h+='<button data-i="'+i+'"'+(i<open||done[i]?'':' disabled')+' aria-label="Level '+(i+1)+', '+(done[i]||0)+' stars">'+(i+1)+'<small>'+'★'.repeat(done[i]||0)+'</small></button>');
+  $('card').innerHTML=h+'</div><button id="cl">Close</button>';$('card').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>load(+b.dataset.i));$('cl').onclick=()=>$('ov').classList.remove('show');$('ov').classList.add('show');$('cl').focus()}
+function size(){const b=$('wrap').getBoundingClientRect(),d=window.devicePixelRatio||1;vw=W-2*M;vh=H-2*M;cell=Math.max(18,Math.floor(Math.min(b.width/vw,b.height/vh,80)));cv.style.width=cell*vw+'px';cv.style.height=cell*vh+'px';cv.width=Math.round(cell*vw*d);cv.height=Math.round(cell*vh*d);cx.setTransform(d,0,0,d,-M*cell*d,-M*cell*d);draw()}
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+function ext(x,y,s,a=1){cx.globalAlpha=a;cx.strokeStyle='#1F2A37';cx.lineWidth=Math.max(1.5,s*.06);cx.beginPath();cx.moveTo(x+s*.5,y+s*.24);cx.quadraticCurveTo(x+s*.8,y+s*.16,x+s*.78,y+s*.5);cx.stroke();cx.fillStyle='#1F2A37';cx.fillRect(x+s*.4,y+s*.13,s*.2,s*.14);cx.fillStyle='#D8352A';rr(x+s*.33,y+s*.26,s*.34,s*.6,s*.1);cx.fill();cx.stroke();cx.fillStyle='#FBF7EC';cx.fillRect(x+s*.39,y+s*.48,s*.22,s*.15);cx.globalAlpha=1}
+function flame(x,y,s,k){const f=(c,q)=>{const w=s*.3*q*k,h=s*.74*q*k,b=y+s*.88;cx.fillStyle=c;cx.beginPath();cx.moveTo(x+s*.5,b-h);cx.bezierCurveTo(x+s*.5+w*1.5,b-h*.5,x+s*.5+w,b,x+s*.5,b);cx.bezierCurveTo(x+s*.5-w,b,x+s*.5-w*1.5,b-h*.4,x+s*.5,b-h);cx.fill()};f('#E2541B',1);f('#F7B32B',.58)}
+function draw(t=0){const s=cell;cx.clearRect(0,0,W*s,H*s);let pv=null;const h=hover||cur;if(h&&!anim&&canHang(h[0],h[1])&&!put.some(p=>p[0]===h[0]&&p[1]===h[1]))pv=reach(h[0],h[1]).D;
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){const x=c*s,y=r*s,ch=at(r,c);if(ch==='#'){cx.fillStyle='#1F2A37';cx.fillRect(x,y,s+.5,s+.5);continue}
+    const o=cover.get(K(r,c)),ok=o&&o.d<=R;cx.fillStyle=ok?'#FBF7EC':'#B9AE98';cx.fillRect(x,y,s+.5,s+.5);if(pv&&pv.get(K(r,c))<=R){cx.fillStyle=ok?'rgba(44,123,229,.13)':'rgba(251,247,236,.55)';cx.fillRect(x,y,s,s)}
+    cx.strokeStyle=ok?'#DCD3BE':'#A79C86';cx.lineWidth=1;cx.strokeRect(x+.5,y+.5,s,s);
+    if(ch==='~'){cx.strokeStyle='#7A5A2E';cx.fillStyle='#D9AE6B';cx.lineWidth=Math.max(1.3,s*.04);const m=s*.17;rr(x+m,y+m,s-2*m,s-2*m,s*.05);cx.fill();cx.stroke();cx.beginPath();cx.moveTo(x+m,y+m);cx.lineTo(x+s-m,y+s-m);cx.moveTo(x+s-m,y+m);cx.lineTo(x+m,y+s-m);cx.stroke()}
+    if(canHang(r,c)){cx.fillStyle='#B8241A';cx.beginPath();cx.arc(x+s*.5,y+s*.5,Math.max(2,s*.065),0,7);cx.fill()}
+    if(ok&&o.d>0){if(ch==='~'){cx.fillStyle='#FBF7EC';cx.beginPath();cx.arc(x+s*.84,y+s*.81,s*.16,0,7);cx.fill()}cx.fillStyle='#4A5361';cx.font='600 '+Math.round(s*.24)+'px "Trebuchet MS",sans-serif';cx.textAlign='right';cx.textBaseline='bottom';cx.fillText(o.d,x+s*.92,y+s*.95)}}
+  if(pv)ext(h[1]*s,h[0]*s,s,.45);if(cur){cx.strokeStyle='#2C7BE5';cx.lineWidth=3;cx.strokeRect(cur[1]*s+2,cur[0]*s+2,s-4,s-4)}
+  const a=anim,n=a?Math.min(a.path.length-1,Math.max(0,(t-a.t0)/a.step)):0;for(const p of put)if(!(a&&a.w.p===p))ext(p[1]*s,p[0]*s,s);
+  if(a){const over=(t-a.t0)/a.step>a.path.length-.5;if(!(a.ok&&over))flame(a.w.c*s,a.w.r*s,s,(a.ok?1:1+Math.max(0,n/a.path.length)*.35)*(1+Math.sin(t/70)*.06));
+    const i=Math.floor(n),q=a.path[i],e=a.path[Math.min(i+1,a.path.length-1)],f=n-i,py=Math.floor(q/100)+(Math.floor(e/100)-Math.floor(q/100))*f,px=q%100+(e%100-q%100)*f;ext(px*s,py*s-Math.abs(Math.sin(n*3.14))*s*.12,s)}}
+const pos=e=>{const b=cv.getBoundingClientRect();return[Math.floor((e.clientY-b.top)/cell+M),Math.floor((e.clientX-b.left)/cell+M)]};
+cv.onpointermove=e=>{if(e.pointerType==='touch')return;const p=pos(e);if(!hover||p[0]!==hover[0]||p[1]!==hover[1]){hover=p;cur=null;if(!anim)draw()}};cv.onpointerleave=()=>{hover=null;if(!anim)draw()};
+cv.onclick=e=>{const p=pos(e);if(at(p[0],p[1])!=='#'){hover=null;cur=null;toggle(p[0],p[1])}};
+cv.onkeydown=e=>{const m={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];if(m){e.preventDefault();cur=cur||floor()[0].slice();let r=cur[0]+m[0],c=cur[1]+m[1];while(r>0&&c>0&&r<H-1&&c<W-1&&at(r,c)==='#'){r+=m[0];c+=m[1]}if(at(r,c)!=='#')cur=[r,c];hover=null;if(!anim)draw()}else if((e.key===' '||e.key==='Enter')&&cur){e.preventDefault();toggle(cur[0],cur[1])}};
+$('bU').onclick=()=>{if(anim||!hist.length)return;put=hist.pop();calc();ui();draw()};$('bR').onclick=()=>{if(anim||!put.length)return;hist.push(put.slice());put=[];calc();ui();say('Dark tiles are too far from help.');draw()};$('bT').onclick=()=>drill(false);
+$('bL').onclick=()=>{if(!anim)levels()};$('bS').onclick=()=>{snd=!snd;$('bS').textContent='Sound: '+(snd?'on':'off')};addEventListener('resize',size);if(window.ResizeObserver)new ResizeObserver(()=>{if(!anim)size()}).observe($('wrap'));
+let first=0;while(first<LEVELS.length-1&&done[first])first++;load(first);
+</script></body></html>
